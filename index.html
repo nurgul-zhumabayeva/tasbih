@@ -159,6 +159,23 @@ body{background:var(--bg);color:var(--ink);font-family:var(--f-ui);overflow:hidd
   font:600 12px/1 var(--f-ui);padding:8px 13px;border-radius:999px;cursor:pointer;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);}
 .say svg{width:15px;height:15px;}
 .say.on{color:#fff;border-color:rgba(255,138,80,.7);background:rgba(255,106,43,.25);}
+.reader{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;background:linear-gradient(180deg,#10202a,#0b1418 60%);
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);user-select:text;-webkit-user-select:text;--rs:17px;}
+.reader-head{display:flex;align-items:center;gap:8px;padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--glass-line);}
+.reader-head h2{flex:1;min-width:0;margin:0;font:700 15px/1.25 var(--f-ui);text-wrap:balance;}
+.reader-head .mini{padding:9px 11px;font-size:13px;}
+.reader-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:18px max(18px,env(safe-area-inset-right,0px)) 48px max(18px,env(safe-area-inset-left,0px));}
+.reader-inner{max-width:620px;margin:0 auto;display:flex;flex-direction:column;gap:14px;font:400 var(--rs)/1.7 var(--f-ui);color:var(--ink);}
+.reader-inner h3{margin:14px 0 0;font:700 12px/1 var(--f-ui);letter-spacing:.16em;text-transform:uppercase;color:var(--ember-soft);display:flex;align-items:center;gap:10px;}
+.reader-inner h3::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(255,178,127,.4),transparent);}
+.reader-inner p{margin:0;text-wrap:pretty;}
+.reader-inner .rblock{padding:14px 16px;border-radius:16px;background:rgba(255,255,255,.04);border:1px solid var(--glass-line);display:flex;flex-direction:column;gap:8px;}
+.reader-inner .rar{font-family:var(--f-ar);direction:rtl;text-align:right;font-size:calc(var(--rs)*1.45);line-height:1.95;font-weight:700;}
+.reader-inner .rtr{font-weight:700;}
+.reader-inner .rmn{font-size:.88em;color:var(--ink-soft);}
+.reader-inner .rnote{font-size:.85em;color:var(--ember-soft);font-weight:600;}
+.reader-inner .rfill{color:var(--ember-soft);font-style:italic;}
+.reader-inner .rend{margin-top:10px;text-align:center;font-size:.85em;color:var(--ink-faint);}
 .guide{display:flex;flex-direction:column;gap:10px;}
 .guide ol{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px;counter-reset:g;}
 .guide li{counter-increment:g;display:grid;grid-template-columns:28px 1fr;gap:10px;padding:12px;border-radius:14px;background:rgba(255,255,255,.035);}
@@ -293,6 +310,18 @@ input[type=range]{width:100%;accent-color:var(--ember);}
 </div>
 
 <div class="scrim" id="scrim" hidden></div>
+<section class="reader" id="reader" hidden aria-label="Мәтін">
+  <div class="reader-head">
+    <button class="icon-btn" id="readerClose" aria-label="Жабу">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+    <h2 id="readerTitle"></h2>
+    <button class="mini" id="fsMinus" aria-label="Мәтінді кішірейту">A−</button>
+    <button class="mini" id="fsPlus" aria-label="Мәтінді үлкейту">A+</button>
+  </div>
+  <div class="reader-body" id="readerBody"><div class="reader-inner" id="readerInner"></div></div>
+</section>
+
 <section class="sheet" id="sheet" hidden aria-label="Меню">
   <div class="sheet-head">
     <div class="tabs" role="tablist">
@@ -313,6 +342,7 @@ input[type=range]{width:100%;accent-color:var(--ember);}
     <div class="group"><h3 style="margin:0">Как делать дуа</h3></div>
     <button class="btn primary" id="startMyDua" type="button">Читать моё дуа по порядку</button>
     <button class="btn ghost" id="startKz" type="button">Мен үшін дұға — дуа за себя</button>
+    <button class="btn ghost" id="startAsma" type="button">Алланың көркем есімдерімен дұға — мәтін</button>
     <ol>
       <li><div><b>Намерение и уверенность</b><span>Обращайтесь искренне и будьте уверены, что Аллах ответит. Желательно быть в омовении и повернуться к кибле.</span></div></li>
       <li><div><b>Поднимите руки</b><span>Ладони раскрыты к небу, на уровне груди или лица.</span></div></li>
@@ -1212,13 +1242,14 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 const stop = e => e.stopPropagation();
 document.querySelectorAll(".app button, .app label, .app input").forEach(el => el.addEventListener("pointerdown", stop));
 window.addEventListener("pointerdown", e => {
-  if (!$("sheet").hidden) return;
+  if (!$("sheet").hidden || !$("reader").hidden) return;
   if (e.target.closest("button, input, label, .sheet, .body, .words.long")) return;
   if (settings.mode !== "tap") return;   // in auto mode only the Start/Pause button controls the counter
   audio(); syncAmbient();
   increment();
 });
 window.addEventListener("keydown", e => {
+  if (!$("reader").hidden){ if (e.key === "Escape") closeReader(); return; }
   if (!$("sheet").hidden){ if (e.key === "Escape") closeSheet(); return; }
   if (e.target.closest && e.target.closest("input, textarea")) return;
   if (e.code === "Space" || e.key === "Enter"){
@@ -1242,6 +1273,81 @@ $("soundBtn").onclick = () => {
   settings.sound = !settings.sound; saveSettings(); audio(); syncAmbient(); renderSoundIcon();
 };
 function renderSoundIcon(){ $("soundOn").toggleAttribute("hidden", !settings.sound); $("soundOff").toggleAttribute("hidden", settings.sound); $("soundBtn").setAttribute("aria-label", settings.sound ? "Выключить звук" : "Включить звук"); }
+
+/* ───────── Мәтін: duas to read as plain text, without the counter ───────── */
+const AR_SALAWAT_FULL = "اللَّهُمَّ صَلِّ عَلَىٰ مُحَمَّدٍ وَعَلَىٰ آلِ مُحَمَّدٍ، كَمَا صَلَّيْتَ عَلَىٰ إِبْرَاهِيمَ وَعَلَىٰ آلِ إِبْرَاهِيمَ، إِنَّكَ حَمِيدٌ مَجِيدٌ. اللَّهُمَّ بَارِكْ عَلَىٰ مُحَمَّدٍ وَعَلَىٰ آلِ مُحَمَّدٍ، كَمَا بَارَكْتَ عَلَىٰ إِبْرَاهِيمَ وَعَلَىٰ آلِ إِبْرَاهِيمَ، إِنَّكَ حَمِيدٌ مَجِيدٌ";
+const KZ_SALAWAT_FULL = { ar: AR_SALAWAT_FULL,
+  tr: "Аллаһуммә салли ‘алә Мухаммәдин уә ‘алә әли Мухаммәд, кәмә салләйтә ‘алә Ибраһимә уә ‘алә әли Ибраһим, иннәкә Хамидун Мәжид. Аллаһуммә бәрик ‘алә Мухаммәдин уә ‘алә әли Мухаммәд, кәмә бәрактә ‘алә Ибраһимә уә ‘алә әли Ибраһим, иннәкә Хамидун Мәжид.",
+  mn: "Уа, Алла! Ибраһимге және оның әулетіне игілік бергеніңдей, Мұхаммедке және оның әулетіне де игілік бер. Ибраһимге және оның әулетіне береке бергеніңдей, Мұхаммедке және оның әулетіне де береке бер. Шын мәнінде, Сен — Мақтаулы, Ұлықсың." };
+const KZ_HAWQALA = { ar: "لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ", tr: "Лә хәулә уә лә қууәтә иллә билләһ.", mn: "Күш те, қуат та тек Аллада." };
+const TEXT_DUAS = [{ id:"asma-dua", kind:"text", title:"Алланың көркем есімдерімен дұға", sub:"Мәтін түрінде, қазақша · 3 бөлім", steps:[{ ar:"", tr:"" }], blocks:[
+  { h:"1-бөлім" },
+  { p:"Уа, Алла Тағала! Мақтау тек Саған ғана тән!" },
+  { ar:"لَا إِلَٰهَ إِلَّا أَنْتَ سُبْحَانَكَ إِنِّي كُنْتُ مِنَ الظَّالِمِينَ", tr:"Лә иләһә иллә Әнтә, субханәкә инни кунту минәз-золимин.", mn:"Сенен басқа құдай жоқ, Сен пәксің. Шын мәнінде, мен залымдардан болдым." },
+  { ar:"الْحَمْدُ لِلَّهِ الَّذِي كَفَانِي وَآوَانِي، وَأَطْعَمَنِي وَسَقَانِي، وَالَّذِي مَنَّ عَلَيَّ فَأَفْضَلَ، وَالَّذِي أَعْطَانِي فَأَجْزَلَ، الْحَمْدُ لِلَّهِ عَلَىٰ كُلِّ حَالٍ، اللَّهُمَّ رَبَّ كُلِّ شَيْءٍ وَمَلِيكَهُ وَإِلَٰهَ كُلِّ شَيْءٍ، أَعُوذُ بِكَ مِنَ النَّارِ",
+    tr:"Әлхамдулилләһил-ләзи кәфәни уә әуәни, уә атъамани уә сақани, уәл-ләзи мәннә ‘аләййә фә-әфдал, уәл-ләзи ә‘тани фә-әжзал. Әлхамдулилләһи ‘алә кулли хәл. Аллаһуммә Раббә кулли шәй’ин уә мәликаһу уә иләһә кулли шәй’, ә‘узу бикә минән-нәр.",
+    mn:"Маған жеткілікті етіп, баспана берген, тамақтандырып, сусындатқан, маған рақым етіп, артығымен берген, сыйлап, мол еткен Аллаға мадақ! Әр жағдайда Аллаға мадақ! Уа, Алла, әр нәрсенің Раббысы, Иесі және Құдайы! Тозақ отынан Сенен пана тілеймін." },
+  KZ_SALAWAT_FULL,
+  { p:"Уа, Алла! Біле тұрып та, білмей де жасаған, үлкен де, кіші де, өткен де, болашақтағы да барлық күнәларымды кешіре гөр. Өйткені Сен — Әл-Афуу (Кешірімді), Ар-Рахман (Аса Қамқор), Әр-Рахим (Ерекше Мейірімді) және Әл-Ғаффар (Күнәларды кешіріп, жасырушы)." },
+  { p:"Уа, Әр-Рашид (Тура жолға салушы)! Маған таза, шынайы, берік иман бере гөр; жүрегім мен санамды күнәлардың дағынан тазарта гөр. Өйткені Сен — Әл-Латиф (Құлдарына мейірімді), Әл-Халим (Кеңпейілді) және Әл-Хафиз (Сақтаушы)." },
+  { p:"Уа, Алла! Уа, Әл-Му‘ид (Қайта тірілтуші), уа, Әл-Мухйи (Өмір беруші)! Мені және жақындарымды қабір азабынан және тозақ отынан құтқара гөр, бізді қабір азабы мен тозаққа бір сәтке де түсірме. Өйткені Сен — Әл-Афуу (Кешірімді), Ар-Рауф (Аса жұмсақ), Ар-Рахман, Әр-Рахим және Әл-Ғаффар (Күнәларды кешіріп, жасырушы)." },
+  { p:"Уа, Алла! Уа, Әл-‘Алий (Аса жоғары), уа, Әл-Кәбир (Ұлы, алдында бәрі түк емес), уа, Әл-Хафиз (Сақтаушы), уа, Әл-Муқит (Нығмет беруші), уа, Әл-Хасиб (Есеп алушы)! Маған және жақындарыма Ұлы Қиямет күні Арышыңның көлеңкесінен орын бере гөр. Сол Ұлы күні біз масқара болмай, керісінше, бізге көрсеткен рақымың мен мейірімің үшін Саған мадақ пен шүкір айтайық. Сенің қалауыңмен мен және жақындарым Сырат көпірінен найзағайдай жылдам өтіп, Фирдаус жәннатының ең көркем бақтарына кіріп, Пайғамбарымыз Мұхаммедке ﷺ және Сенің ең жақсы құлдарыңа көрші болайық." },
+  { h:"2-бөлім" },
+  { p:"Уа, Әл-Латиф (Құлдарына мейірімді), уа, Әл-Хабир (Бәрінен хабардар), уа, Әл-Халим (Кеңпейілді)! Мені, ата-анамды [ата-анаңыз бен ең жақындарыңыздың есімін атаңыз], халқымызды және бүкіл әлем мұсылмандарын жамандықтан, бәле-жаладан, адамгершіліксіздіктен, тәкаппарлықтан, ауру-сырқаудан сақтай гөр. Бәріне екі дүниенің бақытын, армандарының орындалуын және ізгі істерде биік белестерге жетуді нәсіп ете гөр." },
+  { p:"Уа, Алла! Мені, отбасымды және жақындарымды ауру-сырқаумен, бір-бірімізбен, ұрыс-керіспен, соғыспен, кедейлікпен сынама, өйткені күдер үзу мен үмітсіздік кедейліктің соңынан келеді. Ризығымды еселеп арттыра гөр. Өйткені Сен — Әл-Кәрим (Аса Жомарт) және Әл-Мәтин (Ұлы күш иесі, Құдіретті)." },
+  { note:"Бұл абзац — жар іздеп жүргендер үшін" },
+  { p:"Уа, Алла! Маған салиқалы, тақуа, көрікті, ақылды, дені сау, жақсы отбасынан шыққан жар нәсіп ете гөр. Бізге ата-анасын, туған-туысын сүйетін, құрметтейтін, қадірлейтін салиқалы, дені сау, ұлағатты ұрпақ бере гөр. Өйткені Сен — Әл-Бари (Кемшіліксіз жаратушы)." },
+  { p:"Уа, Алла! [өміріңіздегі бір жоба туралы айтып, қалағаныңызды сұраңыз] — соны нәсіп ете гөр. Өйткені Сен — Әл-Муқаддим (Қалағанын алға шығарушы)." },
+  { p:"Уа, Әл-Кәрим (Аса Жомарт)! [басқа бір жобаны атап, одан не қалайтыныңызды сұраңыз]. Уа, әлемдердің Раббысы! Мен қолға алған барлық істер басынан аяғына дейін Сенің қалауыңмен берекелі болсын. Өйткені Сен — Ар-Раззақ (Ризық беруші), Әл-Уәкил (Қамқоршы), Әл-Қауий (Аса күшті), Әл-Кәрим (Аса Жомарт) және Әш-Шәкур (Еңбекті артығымен қайтарушы)." },
+  { p:"Уа, Әл-Уәкил (Қамқоршы)! Енді ешқашан Сенен басқа ешкімнен мал-мүлік не басқа игілік сұрауға мәжбүр болмайын. Уа, Әл-Жәлил (Ұлылық иесі)! Тек Саған ғана үміт артып, тек Саған ғана тәуекел етейін; тек Сенен ғана сұрап, тек Сенен ғана күтейін; тек Сенен ғана қорқайын; тек Сенің алдыңда ғана әлсіз әрі дәрменсіз болайын. Өйткені нағыз Уәкил (Қамқоршы) — тек Сенсің, барлық күш пен құдірет тек Саған ғана тән." },
+  { h:"3-бөлім" },
+  { p:"Уа, Әл-Уәли (Бәрін билеуші), уа, Әл-Мута‘али (Аса жоғары, кемшіліктен пәк)! Мені барынша өзіндік болмысы бар, өзіне-өзі жеткілікті, дүние істерінде ешбір адамға тәуелсіз ете гөр; ісімде, сөзімде және ойымда тек Саған ғана құлшылық ететін ете гөр." },
+  { p:"Уа, Әл-Муқтадир (Құдіретті, бәрін ең жақсы етіп реттеуші), уа, Әл-Муқаддим (Қалағанын алға шығарушы)! Маған Пайғамбарымыз Мұхаммедтің ﷺ және оның ең жақын сахабаларының мінез-құлқын нәсіп ете гөр. Мені көп жағынан [кімге ұқсағыңыз келсе, соны атаңыз] (радиаллаһу ‘анһум) секілді ете гөр." },
+  KZ_HAWQALA,
+  { p:"Уа, Алла! Уа, Әл-Халиқ (Жаратушы), уа, Әл-Уахид (Жалғыз), уа, Ас-Самад (Ешкімге мұқтаж емес), уа, Әл-Қадир (Бәріне құдіретті)! Барлық дұғаларымды қабыл етіп, орындай гөр. Әрбір намазым Ұлы Қағбаның жанында оқылғандай, барлық дұғаларымды қабыл ете гөр. Өйткені Сен — Әл-Мужиб (Дұғаларды қабыл етуші)." },
+  KZ_HAWQALA,
+  KZ_SALAWAT_FULL,
+  { ar:"لَا إِلَٰهَ إِلَّا اللَّهُ مُحَمَّدٌ رَسُولُ اللَّهِ", tr:"Лә иләһә иллаллаһ, Мухаммәдур-расулуллаһ.", mn:"Алладан басқа құдай жоқ, Мұхаммед — Алланың елшісі." },
+  { end:"Әмин!" }
+]}];
+function fillSpans(el, text){
+  text.split(/(\[[^\]]+\])/).forEach(part => {
+    if (!part) return;
+    if (/^\[.*\]$/.test(part)){ const sp = document.createElement("span"); sp.className = "rfill"; sp.textContent = part; el.appendChild(sp); }
+    else el.appendChild(document.createTextNode(part));
+  });
+}
+let readerId = null;
+function openReader(id){
+  const doc = TEXT_DUAS.find(d => d.id === id); if (!doc) return;
+  if (running) setRunning(false);
+  readerId = id; $("readerTitle").textContent = doc.title;
+  const box = $("readerInner"); box.textContent = "";
+  doc.blocks.forEach(b => {
+    let el;
+    if (b.h){ el = document.createElement("h3"); el.textContent = b.h; }
+    else if (b.note){ el = document.createElement("p"); el.className = "rnote"; el.textContent = b.note; }
+    else if (b.end){ el = document.createElement("p"); el.className = "rend"; el.textContent = b.end; }
+    else if (b.ar){
+      el = document.createElement("div"); el.className = "rblock";
+      [["rar", b.ar], ["rtr", b.tr], ["rmn", b.mn]].forEach(([c, t]) => { if (!t) return; const d = document.createElement("div"); d.className = c; d.textContent = t; el.appendChild(d); });
+    } else { el = document.createElement("p"); fillSpans(el, b.p); }
+    box.appendChild(el);
+  });
+  $("reader").style.setProperty("--rs", (LS.get("readerFs", 17)) + "px");
+  $("reader").hidden = false;
+  const y = (LS.get("readerPos", {}))[id] || 0; requestAnimationFrame(() => { $("readerBody").scrollTop = y; });
+}
+function closeReader(){ $("reader").hidden = true; readerId = null; }
+$("readerClose").onclick = closeReader;
+const setFs = d => { const v = Math.max(13, Math.min(26, LS.get("readerFs", 17) + d)); LS.set("readerFs", v); $("reader").style.setProperty("--rs", v + "px"); };
+$("fsMinus").onclick = () => setFs(-1);
+$("fsPlus").onclick = () => setFs(1);
+let readerSaveT = 0;
+$("readerBody").addEventListener("scroll", () => {
+  clearTimeout(readerSaveT);
+  readerSaveT = setTimeout(() => { if (!readerId) return; const pos = LS.get("readerPos", {}); pos[readerId] = $("readerBody").scrollTop; LS.set("readerPos", pos); }, 300);
+}, { passive:true });
 
 /* ───────── Мой день: daily plan ───────── */
 const SUNNAHS = [
@@ -1444,6 +1550,7 @@ $("tabDay").onclick = () => showTab("day");
 $("openSettings").onclick = () => openSheet("settings");
 $("closeSheet").onclick = closeSheet; $("scrim").onclick = closeSheet;
 $("tabDua").onclick = () => showTab("dua");
+$("startAsma").onclick = () => { closeSheet(); openReader("asma-dua"); };
 $("startKz").onclick = () => { selectItem("my-kz"); setMode("tap"); closeSheet(); };
 $("startMyDua").onclick = () => { selectItem("my-dua"); setMode("tap"); closeSheet(); };
 $("tabList").onclick = () => showTab("list"); $("tabSettings").onclick = () => showTab("settings");
@@ -1466,10 +1573,10 @@ function rowFor(it, sub){
   const subText = sub || it.sub || (isSingle(it) ? s0.ru : "");
   if (subText){ const s = document.createElement("div"); s.className = "s"; s.textContent = subText; left.appendChild(s); }
   const n = document.createElement("span"); n.className = "n";
-  n.textContent = it.kind === "surah" ? it.steps.length + " аят." : (it.kind === "seq" || it.kind === "read") ? it.steps.length + " част." : "×" + itemTarget(it);
+  n.textContent = it.kind === "text" ? "мәтін" : it.kind === "surah" ? it.steps.length + " аят." : (it.kind === "seq" || it.kind === "read") ? it.steps.length + " част." : "×" + itemTarget(it);
   if (s0.when && isSingle(it)){ const w = document.createElement("div"); w.className = "w"; w.textContent = s0.when; left.appendChild(w); }
   b.append(left, n);
-  b.onclick = () => { selectItem(it.id); closeSheet(); };
+  b.onclick = () => { if (it.kind === "text"){ closeSheet(); openReader(it.id); return; } selectItem(it.id); closeSheet(); };
   line.append(b, st);
   return line;
 }
@@ -1503,7 +1610,7 @@ function renderList(){
   pane.appendChild(group("Мои зикры", mine));
   pane.appendChild(buildForm());
   pane.appendChild(group("Зикры", [rowFor(AFTER_SALAH), ...DHIKR.map(d => rowFor(d))]));
-  pane.appendChild(group("Дуа", [rowFor(MY_DUA, "Ваши дуа в правильном порядке: от хвалы до «Амин»"), rowFor(MY_KZ), ...DUAS.map(d => rowFor(d))]));
+  pane.appendChild(group("Дуа", [rowFor(MY_DUA, "Ваши дуа в правильном порядке: от хвалы до «Амин»"), rowFor(MY_KZ), ...TEXT_DUAS.map(d => rowFor(d)), ...DUAS.map(d => rowFor(d))]));
   pane.appendChild(group("Имена Аллаха", [rowFor(NAMES, "Все 99 имён по порядку, с переводом")]));
   pane.appendChild(group("Суры", SURAHS.map(s => rowFor(s))));
   const note = document.createElement("p"); note.className = "note";
